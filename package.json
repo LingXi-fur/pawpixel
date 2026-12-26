@@ -1,6 +1,6 @@
 {
   "name": "pawpixel",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": false,
   "type": "module",
   "description": "PawPixel · 极致轻量化零依赖像素兽设与动态 GIF 表情包工坊 (<15kB gzip) — 水平镜像绘图、洋葱皮动画、照片转像素、拼豆图纸导出与纯前端手写 GIF89a 动图编码",

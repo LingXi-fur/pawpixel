@@ -1,5 +1,12 @@
 import './style.css'
 import {
+  countMatchedBeads,
+  estimateCraftDimensionsCm,
+  formatBeadShoppingList,
+  snapFrameToBeadPalette,
+  type BeadBrand,
+} from './core/beadCatalog'
+import {
   exportAnimatedGifBlob,
   exportFramePngBlob,
   exportPerlerBlueprintPngBlob,
@@ -7,7 +14,6 @@ import {
 } from './core/exporters'
 import {
   cloneFrame,
-  countBeadsByColor,
   createEmptyFrame,
   decodeProjectFromToken,
   encodeProjectToToken,
@@ -48,6 +54,7 @@ const project: PixelProjectState = loadInitialProject()
 let activeFrameIdx = 0
 let activeTool: ToolId = 'brush'
 let activeColor = '#38BDF8'
+let activeBeadBrand: BeadBrand = 'mard'
 let mirrorX = true
 let showGrid = true
 let onionSkin = true
@@ -179,12 +186,22 @@ app.innerHTML = `
       </div>
 
       <h3 id="beadsTitle">🧿 当前帧拼豆用色统计</h3>
+      <div class="row" style="gap:6px;margin-bottom:8px">
+        <button data-brand="mard" class="btn active" style="padding:4px 8px;font-size:11px">Mard 色号</button>
+        <button data-brand="artkal" class="btn" style="padding:4px 8px;font-size:11px">Artkal</button>
+        <button data-brand="simple" class="btn" style="padding:4px 8px;font-size:11px">A-Z</button>
+      </div>
+      <div id="beadsMeta" class="sub" style="margin-bottom:6px"></div>
       <div id="beadsList" class="beads-list"></div>
+      <div class="tool-grid" style="margin-top:8px">
+        <button id="btnSnapBeads" class="btn" title="将照片或杂色吸附为最接近的真实拼豆色号">🧲 吸附真实豆色</button>
+        <button id="btnCopyShopping" class="btn">📋 复制采购清单</button>
+      </div>
     </aside>
   </main>
 
   <footer class="footer">
-    <div>👾 <strong>PawPixel v1.0</strong> — 零框架零运行时依赖 · 手写 LZW GIF89a 编码器 · 100% 本地零上传</div>
+    <div>👾 <strong>PawPixel v1.1</strong> — 零框架零运行时依赖 · 手写 LZW GIF89a + Mard/Artkal 真实拼豆色号匹配</div>
     <div class="row" style="gap:12px">
       <a href="${FEEDBACK_URL}" target="_blank" rel="noopener noreferrer" style="color:#fcd34d;font-weight:700">💡 反馈 / 许愿</a>
       <a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener noreferrer">💬 晒像素动图区</a>
@@ -206,6 +223,7 @@ const templatesList = document.getElementById('templatesList')!
 const framesStrip = document.getElementById('framesStrip')!
 const beadsList = document.getElementById('beadsList')!
 const beadsTitle = document.getElementById('beadsTitle')!
+const beadsMeta = document.getElementById('beadsMeta')!
 const cursorCoord = document.getElementById('cursorCoord')!
 const fpsRange = document.getElementById('fpsRange') as HTMLInputElement
 const fpsVal = document.getElementById('fpsVal')!
@@ -354,19 +372,21 @@ function renderFramesStrip() {
 }
 
 function renderBeadsStats() {
-  const beads = countBeadsByColor(currentFrame())
+  const beads = countMatchedBeads(currentFrame(), activeBeadBrand)
   const total = beads.reduce((s, b) => s + b.count, 0)
-  beadsTitle.textContent = `🧿 拼豆统计（共 ${total} 颗 / ${beads.length} 色）`
+  const dims = estimateCraftDimensionsCm(project.size)
+  beadsTitle.textContent = `🧿 拼豆色号（共 ${total} 颗 / ${beads.length} 色）`
+  beadsMeta.textContent = `📐 2.6mm 豆约 ${dims.miniCm}cm · 5mm 豆约 ${dims.stdCm}cm`
   beadsList.innerHTML = ''
   for (const b of beads) {
     const pill = document.createElement('button')
     pill.type = 'button'
     pill.className = 'bead-pill'
-    pill.title = '点击吸取此颜色'
-    pill.innerHTML = `<span class="bead-dot" style="background:${b.hex}"></span><span>${b.code}:${b.count}</span>`
+    pill.title = `${b.code} ${b.beadName} (${b.hex}) — 点击吸取此颜色`
+    pill.innerHTML = `<span class="bead-dot" style="background:${b.hex}"></span><span>${b.code}×${b.count}</span>`
     pill.onclick = () => {
       setActiveColor(b.hex)
-      showToast(`已吸取 ${b.hex}`)
+      showToast(`已吸取 ${b.code} ${b.beadName} (${b.hex})`)
     }
     beadsList.appendChild(pill)
   }
@@ -662,9 +682,38 @@ document.getElementById('btnExportPng')!.onclick = async () => {
 }
 
 document.getElementById('btnExportPerler')!.onclick = async () => {
-  const blob = await exportPerlerBlueprintPngBlob(currentFrame(), project.size)
-  downloadBlob(blob, `PawPixel_Perler_${project.size}x${project.size}.png`)
-  showToast('🧿 拼豆网格图纸 PNG 导出成功！')
+  const blob = await exportPerlerBlueprintPngBlob(currentFrame(), project.size, activeBeadBrand)
+  downloadBlob(blob, `PawPixel_${activeBeadBrand}_${project.size}x${project.size}.png`)
+  showToast(`🧿 ${activeBeadBrand.toUpperCase()} 拼豆色号图纸 PNG 导出成功！`)
+}
+
+document.querySelectorAll<HTMLButtonElement>('[data-brand]').forEach((btn) => {
+  btn.onclick = () => {
+    activeBeadBrand = (btn.dataset.brand as BeadBrand) || 'mard'
+    document.querySelectorAll<HTMLButtonElement>('[data-brand]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.brand === activeBeadBrand)
+    })
+    renderBeadsStats()
+  }
+})
+
+document.getElementById('btnSnapBeads')!.onclick = () => {
+  const targetBrand = activeBeadBrand === 'simple' ? 'mard' : activeBeadBrand
+  pushUndo()
+  project.frames[activeFrameIdx] = snapFrameToBeadPalette(currentFrame(), targetBrand)
+  renderAll()
+  showToast(`🧲 已按 CIE Lab 吸附至最接近的 ${targetBrand.toUpperCase()} 真实豆色！`)
+}
+
+document.getElementById('btnCopyShopping')!.onclick = async () => {
+  const beads = countMatchedBeads(currentFrame(), activeBeadBrand)
+  const text = formatBeadShoppingList(beads, activeBeadBrand, project.size)
+  try {
+    await navigator.clipboard.writeText(text)
+    showToast('📋 已复制带尺寸与色号的拼豆采购清单！')
+  } catch {
+    showToast('复制失败')
+  }
 }
 
 document.getElementById('btnExportSprite')!.onclick = async () => {

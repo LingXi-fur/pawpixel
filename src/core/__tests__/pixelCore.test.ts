@@ -28,7 +28,7 @@ describe('PawPixel zero-dependency pixel engine & GIF89a encoder', () => {
   })
 
   it('counts Perler/Mard beads accurately on built-in animated furry templates', () => {
-    expect(STARTER_TEMPLATES).toHaveLength(4)
+    expect(STARTER_TEMPLATES).toHaveLength(6)
     const beads = countBeadsByColor(STARTER_TEMPLATES[0].frames[0])
     expect(beads.length).toBeGreaterThan(4)
     expect(beads[0].count).toBeGreaterThan(10)
