@@ -26,7 +26,8 @@ type ToolId = 'brush' | 'eraser' | 'fill' | 'eyedropper' | 'recolor'
 
 const REPO_URL = 'https://github.com/LingXi-fur/pawpixel'
 const DISCUSSIONS_URL = `${REPO_URL}/discussions`
-const ISSUES_URL = `${REPO_URL}/issues/new/choose`
+const FEEDBACK_URL = 'https://lingxi-fur.github.io/?app=pawpixel#feedback'
+const HUB_URL = 'https://lingxi-fur.github.io/'
 const LOGO_URL = `${import.meta.env.BASE_URL}favicon.svg`
 
 function loadInitialProject(): PixelProjectState {
@@ -185,9 +186,9 @@ app.innerHTML = `
   <footer class="footer">
     <div>👾 <strong>PawPixel v1.0</strong> — 零框架零运行时依赖 · 手写 LZW GIF89a 编码器 · 100% 本地零上传</div>
     <div class="row" style="gap:12px">
-      <a href="${ISSUES_URL}" target="_blank" rel="noopener noreferrer" style="color:#fcd34d;font-weight:700">💡 反馈 / 许愿</a>
+      <a href="${FEEDBACK_URL}" target="_blank" rel="noopener noreferrer" style="color:#fcd34d;font-weight:700">💡 反馈 / 许愿</a>
       <a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener noreferrer">💬 晒像素动图区</a>
-      <a href="https://github.com/LingXi-fur" target="_blank" rel="noopener noreferrer">🐾 全部 6 大 Furry 开源项目</a>
+      <a href="${HUB_URL}" target="_blank" rel="noopener noreferrer">🐾 全部开源项目总站</a>
     </div>
   </footer>
 
