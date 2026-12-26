@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 💬 PawPixel 晒像素动图与反馈区 (Discussions)
+    url: https://github.com/LingXi-fur/pawpixel/discussions
+    about: 晒出你画的像素兽设动图/拼豆图纸链接，或提功能建议！
+  - name: 🌐 在线打开 PawPixel (<15kB 极速加载)
+    url: https://lingxi-fur.github.io/pawpixel/
+    about: 零依赖秒开，导出真透明动态 GIF 与拼豆图纸
+  - name: 🐾 查看完整 Furry 开源矩阵
+    url: https://github.com/LingXi-fur
+    about: FurKit / PawBoard / PawTuber / FurDex / PawBeats / PawPixel
