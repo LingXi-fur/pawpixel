@@ -366,3 +366,46 @@ a {
 .footer a:hover {
   color: #fcd34d;
 }
+
+[hidden] { display:none !important; }
+#supply { margin: 10px 0; border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+#supply summary { cursor: pointer; color: #fde68a; font-weight: 750; font-size: 13px; }
+#supply :is(input[type=number]), #copyFallback {
+  width: 100%; min-width: 0; padding: 7px 4px; border-radius: 6px;
+  border: 1px solid #52525b; color: #f4f4f5; background: #12121b; font-size: 14px; appearance: textfield;
+}
+#supply input::-webkit-inner-spin-button { appearance: none; }
+#supply input:focus-visible { outline: 2px solid #fbbf24; }
+#supply input { accent-color: var(--accent); }
+#copyFallback { min-height: 128px; }
+#supplySummary { color: #fde68a; margin: 8px 0; font-size: 13px; font-weight: 800; }
+.order-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.order-counts label, .stock-remember { font-size: 12px; line-height: 1.9; }
+.supply-line { display: grid; grid-template-columns: 1fr .9fr 1.2fr .9fr; align-items: center; gap: 4px; font-size: 12px; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.supply-line span:first-child { padding-left: 4px; }
+.supply-line > :last-child { text-align: right; }
+#stockList { max-height: 250px; overflow: auto; margin: 5px -3px 10px; padding: 3px; }
+#paging { justify-content: space-between; margin-bottom: 8px; }
+#supply .btn { padding: 8px 4px; }
+.btn:disabled { opacity: .48; }
+.workspace > * { min-width: 0; }
+@media (max-width: 980px) {
+  .workspace { grid-template-columns: minmax(0,1fr); }
+  #editorCanvas { width: min(448px, 100%); height: auto; aspect-ratio: 1; }
+}
+
+.canvas-frame { width: min(100%, 474px); }
+#editorCanvas { width: 100%; height: auto; aspect-ratio: 1; }
+.bead-pill { color: var(--text); }
+.quick-paint { display: none; }
+@media (max-width: 980px) {
+  .topbar { position: static; }
+  .stage-wrap { order: -1; }
+  .quick-paint {
+    display: grid; grid-template-columns: repeat(6, minmax(0,1fr));
+    gap: 5px; width: min(474px, 100%);
+  }
+  .quick-paint .btn { padding: 7px 0; min-height: 40px; }
+  .quick-paint input { width: 100%; height: 40px; border: 0; background: transparent; }
+  .palette-grid { grid-template-columns: repeat(8, 1fr); }
+}

@@ -1,8 +1,8 @@
 import './style.css'
+import { boundedInt, planSupplies, suppliesCsv, suppliesText } from './core/supply'
 import {
   countMatchedBeads,
   estimateCraftDimensionsCm,
-  formatBeadShoppingList,
   snapFrameToBeadPalette,
   type BeadBrand,
 } from './core/beadCatalog'
@@ -58,18 +58,34 @@ let activeBeadBrand: BeadBrand = 'mard'
 let mirrorX = true
 let showGrid = true
 let onionSkin = true
-let isPlaying = true
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+let isPlaying = !reduced.matches
+let previewVisible = true
 let previewFrameIdx = 0
 let isPointerDown = false
 let strokeMutated = false
 
-const undoStack: PixelFrame[][] = []
-const redoStack: PixelFrame[][] = []
+interface Revision extends PixelProjectState { index: number }
+const undoStack: Revision[] = []
+const redoStack: Revision[] = []
 
+function revision(): Revision {
+  return { size: project.size, fps: project.fps, index: activeFrameIdx, frames: project.frames.map(cloneFrame) }
+}
 function pushUndo() {
-  undoStack.push(project.frames.map(cloneFrame))
+  undoStack.push(revision())
   if (undoStack.length > 25) undoStack.shift()
   redoStack.length = 0
+}
+function applyRevision(state: Revision) {
+  project.size = state.size
+  project.frames = state.frames
+  project.fps = state.fps
+  activeFrameIdx = previewFrameIdx = state.index
+  fpsRange.value = String(project.fps)
+  fpsVal.textContent = project.fps + ' FPS'
+  syncSizeButtons()
+  renderAll()
 }
 
 function currentFrame(): PixelFrame {
@@ -85,13 +101,16 @@ app.innerHTML = `
       <div>
         <div>
           <span class="brand-title">PawPixel</span>
-          <span class="badge">零依赖 · &lt;15kB</span>
+          <span class="badge">本地编辑 · 零依赖</span>
         </div>
         <div class="sub">极简像素兽设 · 真透明 GIF89a 动图表情包 & 拼豆图纸工坊</div>
       </div>
     </div>
     <div class="row">
       <button id="btnShare" class="btn primary">🔗 复制动图分享链</button>
+      <button id="btnSaveProject" class="btn">保存工程</button>
+      <button id="btnOpenProject" class="btn">打开工程</button>
+      <input id="projectFile" type="file" accept="application/json,.json" hidden />
       <button id="btnPhoto" class="btn">📸 照片转像素</button>
       <input id="photoInput" type="file" accept="image/*" hidden />
       <a class="btn" href="${REPO_URL}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
@@ -144,7 +163,15 @@ app.innerHTML = `
       </div>
 
       <div class="canvas-frame">
-        <canvas id="editorCanvas" width="448" height="448"></canvas>
+        <canvas id="editorCanvas" width="448" height="448" aria-label="像素画布"></canvas>
+      </div>
+      <div class="quick-paint">
+        <input type="color" value="${activeColor}" id="quickColor" aria-label="画笔颜色" />
+        <button data-tool="brush" class="btn active">画笔</button>
+        <button data-tool="eraser" class="btn">橡皮</button>
+        <button data-tool="fill" class="btn">填色</button>
+        <button class="btn" id="quickUndo">撤销</button>
+        <button class="btn" id="quickRedo">重做</button>
       </div>
 
       <div style="font-size:11px;color:#a1a1aa;text-align:center;max-width:472px">
@@ -193,15 +220,39 @@ app.innerHTML = `
       </div>
       <div id="beadsMeta" class="sub" style="margin-bottom:6px"></div>
       <div id="beadsList" class="beads-list"></div>
+      <details id="supply">
+        <summary>算用量与库存缺口</summary>
+        <div class="order-counts">
+          <label>份数<input id="copies" type="number" inputmode="numeric" min="1" max="100" value="1" /></label>
+          <label>备用量 %<input id="spare" type="number" inputmode="numeric" min="0" max="50" value="0" /></label>
+        </div>
+        <label class="stock-remember"><input id="remember" type="checkbox" /> 在本机记住库存</label>
+        <p class="sub">同一色号合并后逐色向上取整，扣除已有数量。库存按色卡分开，不随作品分享。</p>
+        <div class="supply-line sub"><span>色号</span><span>需备</span><span>已有</span><span>还缺</span></div>
+        <div id="stockList"></div>
+        <div class="row" id="paging" hidden>
+          <button class="btn" id="prevStock">上一页</button>
+          <span id="stockPage" class="sub"></span>
+          <button class="btn" id="nextStock">下一页</button>
+        </div>
+        <div class="tool-grid">
+          <button class="btn" id="exportCsv">导出 CSV</button>
+          <button class="btn" id="clearStock">清空本色卡库存</button>
+        </div>
+      </details>
+      <div id="supplySummary" aria-live="polite"></div>
+      <p class="sub">内置参考色号，购买前请核对实物色卡。</p>
+      <textarea id="copyFallback" aria-label="采购清单" readonly hidden></textarea>
+
       <div class="tool-grid" style="margin-top:8px">
-        <button id="btnSnapBeads" class="btn" title="将照片或杂色吸附为最接近的真实拼豆色号">🧲 吸附真实豆色</button>
+        <button id="btnSnapBeads" class="btn" title="将照片或杂色吸附为最接近的参考拼豆色号">🧲 吸附参考豆色</button>
         <button id="btnCopyShopping" class="btn">📋 复制采购清单</button>
       </div>
     </aside>
   </main>
 
   <footer class="footer">
-    <div>👾 <strong>PawPixel v1.1</strong> — 零框架零运行时依赖 · 手写 LZW GIF89a + Mard/Artkal 真实拼豆色号匹配</div>
+    <div>👾 <strong>PawPixel v1.2</strong> — 零框架零运行时依赖 · 手写 LZW GIF89a + Mard/Artkal 近似拼豆色号匹配</div>
     <div class="row" style="gap:12px">
       <a href="${FEEDBACK_URL}" target="_blank" rel="noopener noreferrer" style="color:#fcd34d;font-weight:700">💡 反馈 / 许愿</a>
       <a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener noreferrer">💬 晒像素动图区</a>
@@ -250,6 +301,7 @@ function downloadBlob(blob: Blob, filename: string) {
 function setActiveColor(hex: string) {
   activeColor = hex.toUpperCase()
   colorPicker.value = activeColor
+  quickColor.value = activeColor
   colorHexLabel.textContent = activeColor
   paletteGrid.querySelectorAll<HTMLButtonElement>('.swatch').forEach((btn) => {
     btn.classList.toggle('selected', btn.dataset.hex === activeColor)
@@ -260,6 +312,7 @@ function setActiveTool(tool: ToolId) {
   activeTool = tool
   document.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tool === tool)
+    btn.setAttribute('aria-pressed', String(btn.dataset.tool === tool))
   })
 }
 
@@ -371,32 +424,155 @@ function renderFramesStrip() {
   })
 }
 
+const supply = document.querySelector<HTMLDetailsElement>('#supply')!
+const stockList = document.getElementById('stockList')!
+const copiesInput = document.querySelector<HTMLInputElement>('#copies')!
+const spareInput = document.querySelector<HTMLInputElement>('#spare')!
+const remember = document.querySelector<HTMLInputElement>('#remember')!
+const fallback = document.querySelector<HTMLTextAreaElement>('#copyFallback')!
+const stock = new Map<string, number>()
+const stockStore = 'pawpixel:stock:v1'
+const pageSize = 24
+let stockPage = 0
+let beads: ReturnType<typeof countMatchedBeads> = []
+const copies = () => boundedInt(copiesInput.valueAsNumber, 1, 100)
+const spare = () => boundedInt(spareInput.valueAsNumber, 0, 50)
+const supplies = () => planSupplies(beads, activeBeadBrand, copies(), spare(), stock)
+
+try {
+  const raw = localStorage.getItem(stockStore)
+  if (raw && raw.length < 250000) {
+    const saved = JSON.parse(raw)
+    for (const [key, n] of Object.entries(saved)) {
+      if (/^(simple:#[A-F0-9]{6}|(mard|artkal):[A-Z0-9]{1,6})$/.test(key) && typeof n === 'number') {
+        stock.set(key, boundedInt(n,0,999999))
+      }
+    }
+    remember.checked = true
+  }
+} catch { /* Optional storage. */ }
+
+function storeStock() {
+  try {
+    if (!remember.checked) localStorage.removeItem(stockStore)
+    else {
+      const json = JSON.stringify(Object.fromEntries(stock))
+      if (json.length >= 250000) throw new Error('size')
+      localStorage.setItem(stockStore, json)
+    }
+  } catch {
+    showToast('库存存取失败，请先导出 CSV 留存')
+  }
+}
+
+function updatePlan(rebuild = true) {
+  const plan = supplies()
+  const total = plan.reduce((sum,r) => sum + r.needed, 0)
+  const missing = plan.reduce((sum,r) => sum + r.missing, 0)
+  document.getElementById('supplySummary')!.textContent = total
+    ? copies() + ' 份 · 需备 ' + total + ' 颗 · ' + (missing ? '还缺 ' + missing + ' 颗' : '库存足够')
+    : '当前帧没有拼豆'
+  for (const id of ['exportCsv','btnCopyShopping']) document.getElementById(id)!.toggleAttribute('disabled', !total)
+  fallback.hidden = true
+  if (!supply.open) return
+  if (!rebuild) {
+    for (const row of plan.slice(stockPage * pageSize, (stockPage + 1) * pageSize)) {
+      const item = document.getElementById('stock-' + row.key)
+      if (item) item.lastElementChild!.textContent = String(row.missing)
+    }
+    return
+  }
+  const pages = Math.ceil(plan.length / pageSize)
+  stockPage = Math.max(0, Math.min(stockPage, pages - 1))
+  document.getElementById('paging')!.hidden = pages <= 1
+  document.getElementById('prevStock')!.toggleAttribute('disabled', stockPage === 0)
+  document.getElementById('nextStock')!.toggleAttribute('disabled', stockPage + 1 >= pages)
+  document.getElementById('stockPage')!.textContent = (stockPage + 1) + ' / ' + pages
+  stockList.replaceChildren()
+  for (const row of plan.slice(stockPage * pageSize, (stockPage + 1) * pageSize)) {
+    const item = document.createElement('label')
+    item.className = 'supply-line'
+    item.id = 'stock-' + row.key
+    item.title = row.name + ' ' + row.hex + ' · 每份 ' + row.count
+    const color = document.createElement('span')
+    color.style.borderLeft = '10px solid ' + row.hex
+    color.textContent = row.code
+    const need = document.createElement('span')
+    need.textContent = String(row.needed)
+    const input = document.createElement('input')
+    input.type = 'number'
+    input.inputMode = 'numeric'
+    input.min = '0'
+    input.max = '999999'
+    input.value = row.stock ? String(row.stock) : ''
+    input.placeholder = '0'
+    input.setAttribute('aria-label', row.code + ' ' + row.name + ' 已有数量')
+    input.oninput = () => {
+      const value = boundedInt(input.valueAsNumber, 0, 999999)
+      if (value) stock.set(row.key, value)
+      else stock.delete(row.key)
+      updatePlan(false)
+      if (remember.checked) storeStock()
+    }
+    input.onchange = () => { input.value = String(stock.get(row.key) || 0) }
+    const missing = document.createElement('strong')
+    missing.textContent = String(row.missing)
+    item.append(color, need, input, missing)
+    stockList.appendChild(item)
+  }
+}
+supply.ontoggle = () => updatePlan()
+remember.onchange = storeStock
+copiesInput.oninput = spareInput.oninput = () => updatePlan()
+copiesInput.onchange = () => { copiesInput.value = String(copies()) }
+spareInput.onchange = () => { spareInput.value = String(spare()) }
+document.getElementById('prevStock')!.onclick = () => { stockPage--; updatePlan() }
+document.getElementById('nextStock')!.onclick = () => { stockPage++; updatePlan() }
+document.getElementById('clearStock')!.onclick = () => {
+  if (!confirm('清空当前色卡的全部库存记录？其他色卡不变。')) return
+  for (const key of stock.keys()) if (key.startsWith(activeBeadBrand + ':')) stock.delete(key)
+  if (remember.checked) storeStock()
+  updatePlan()
+}
+document.getElementById('exportCsv')!.onclick = () => {
+  const content = suppliesCsv(supplies(), activeBeadBrand, copies(), spare())
+  downloadBlob(new Blob([content], {type:'text/csv;charset=utf-8'}), 'PawPixel-' + activeBeadBrand + '.csv')
+}
+
 function renderBeadsStats() {
-  const beads = countMatchedBeads(currentFrame(), activeBeadBrand)
-  const total = beads.reduce((s, b) => s + b.count, 0)
+  beads = countMatchedBeads(currentFrame(), activeBeadBrand)
+  const plan = supplies()
+  const total = beads.reduce((s,b) => s + b.count, 0)
   const dims = estimateCraftDimensionsCm(project.size)
-  beadsTitle.textContent = `🧿 拼豆色号（共 ${total} 颗 / ${beads.length} 色）`
-  beadsMeta.textContent = `📐 2.6mm 豆约 ${dims.miniCm}cm · 5mm 豆约 ${dims.stdCm}cm`
-  beadsList.innerHTML = ''
-  for (const b of beads) {
+  beadsTitle.textContent = '拼豆 · ' + total + ' 颗 / ' + plan.length + ' 色号'
+  beadsMeta.textContent = '2.6mm 约 ' + dims.miniCm + 'cm · 5mm 约 ' + dims.stdCm + 'cm' + (plan.length > 48 ? ' · 预览前 48 色' : '')
+  beadsList.replaceChildren()
+  for (const row of plan.slice(0,48)) {
     const pill = document.createElement('button')
     pill.type = 'button'
     pill.className = 'bead-pill'
-    pill.title = `${b.code} ${b.beadName} (${b.hex}) — 点击吸取此颜色`
-    pill.innerHTML = `<span class="bead-dot" style="background:${b.hex}"></span><span>${b.code}×${b.count}</span>`
+    pill.title = row.code + ' ' + row.name + ' · 吸取匹配色'
+    const dot = document.createElement('span')
+    dot.className = 'bead-dot'
+    dot.style.background = row.hex
+    pill.append(dot, row.code + ' × ' + row.count)
     pill.onclick = () => {
-      setActiveColor(b.hex)
-      showToast(`已吸取 ${b.code} ${b.beadName} (${b.hex})`)
+      setActiveColor(row.hex)
+      showToast('已吸取 ' + row.code + ' ' + row.name)
     }
     beadsList.appendChild(pill)
   }
+  stockPage = 0
+  updatePlan()
 }
 
 function renderAll() {
   renderEditor()
   renderFramesStrip()
   renderBeadsStats()
-  drawFrameOnMiniCanvas(previewCanvas, project.frames[previewFrameIdx % project.frames.length])
+  previewFrameIdx = activeFrameIdx
+  drawFrameOnMiniCanvas(previewCanvas, currentFrame())
+  restartPreviewLoop()
 }
 
 // Build Palette Swatches
@@ -546,6 +722,10 @@ document.querySelectorAll<HTMLButtonElement>('[data-size]').forEach((btn) => {
   }
 })
 
+const quickColor = document.querySelector<HTMLInputElement>('#quickColor')!
+quickColor.oninput = () => { setActiveColor(quickColor.value); setActiveTool('brush') }
+document.getElementById('quickUndo')!.onclick = () => document.getElementById('btnUndo')!.click()
+document.getElementById('quickRedo')!.onclick = () => document.getElementById('btnRedo')!.click()
 colorPicker.oninput = () => setActiveColor(colorPicker.value)
 
 const btnMirror = document.getElementById('btnMirror')!
@@ -578,19 +758,15 @@ document.getElementById('btnClear')!.onclick = () => {
 document.getElementById('btnUndo')!.onclick = () => {
   const prev = undoStack.pop()
   if (!prev) return
-  redoStack.push(project.frames.map(cloneFrame))
-  project.frames = prev
-  activeFrameIdx = Math.min(activeFrameIdx, project.frames.length - 1)
-  renderAll()
+  redoStack.push(revision())
+  applyRevision(prev)
 }
 
 document.getElementById('btnRedo')!.onclick = () => {
   const next = redoStack.pop()
   if (!next) return
-  undoStack.push(project.frames.map(cloneFrame))
-  project.frames = next
-  activeFrameIdx = Math.min(activeFrameIdx, project.frames.length - 1)
-  renderAll()
+  undoStack.push(revision())
+  applyRevision(next)
 }
 
 // Frame Management
@@ -616,14 +792,16 @@ document.getElementById('btnDelFrame')!.onclick = () => {
   renderAll()
 }
 
-// Live Animation Preview Timer (pauses cleanly when tab hidden -> 0% background CPU!)
+// No interval for a paused, hidden, offscreen or single-frame preview.
 const btnPlay = document.getElementById('btnPlay')!
 let previewTimer: number | null = null
 
 function restartPreviewLoop() {
   if (previewTimer) window.clearInterval(previewTimer)
   previewTimer = null
-  if (!isPlaying) return
+  btnPlay.classList.toggle('active', isPlaying)
+  btnPlay.textContent = isPlaying ? '⏸ 暂停' : '▶ 播放'
+  if (!isPlaying || project.frames.length < 2 || document.hidden || !previewVisible) return
   previewTimer = window.setInterval(() => {
     if (document.hidden) return
     previewFrameIdx = (previewFrameIdx + 1) % project.frames.length
@@ -633,9 +811,20 @@ function restartPreviewLoop() {
 
 btnPlay.onclick = () => {
   isPlaying = !isPlaying
-  btnPlay.classList.toggle('active', isPlaying)
-  btnPlay.textContent = isPlaying ? '⏸ 暂停' : '▶ 播放'
   restartPreviewLoop()
+}
+
+document.addEventListener('visibilitychange', restartPreviewLoop)
+window.addEventListener('pagehide', () => { if (previewTimer) clearInterval(previewTimer) })
+window.addEventListener('pageshow', restartPreviewLoop)
+reduced.addEventListener('change', () => {
+  if (reduced.matches) { isPlaying = false; restartPreviewLoop() }
+})
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(entries => {
+    previewVisible = entries[entries.length-1].isIntersecting
+    restartPreviewLoop()
+  }).observe(previewCanvas)
 }
 
 fpsRange.oninput = () => {
@@ -646,26 +835,61 @@ fpsRange.oninput = () => {
 
 // Photo-to-Pixel Converter
 document.getElementById('btnPhoto')!.onclick = () => photoInput.click()
-photoInput.onchange = () => {
+const projectFile = document.querySelector<HTMLInputElement>('#projectFile')!
+document.getElementById('btnSaveProject')!.onclick = () => {
+  const file = JSON.stringify({format:'pawpixel', version:1, data:encodeProjectToToken(project)})
+  downloadBlob(new Blob([file],{type:'application/json'}), 'PawPixel-' + project.size + 'px.json')
+}
+document.getElementById('btnOpenProject')!.onclick = () => projectFile.click()
+projectFile.onchange = async () => {
+  const file = projectFile.files?.[0]
+  projectFile.value = ''
+  if (!file) return
+  try {
+    if (file.size > 180000) throw new Error('size')
+    const raw = JSON.parse(await file.text())
+    const state = raw?.format === 'pawpixel' && raw.version === 1 && typeof raw.data === 'string' && decodeProjectFromToken(raw.data)
+    if (!state) throw new Error('invalid')
+    pushUndo()
+    applyRevision({ ...state, index: 0 })
+    showToast('已打开工程，可撤销回到上一份作品')
+  } catch {
+    showToast('无法读取工程，原画布未变')
+  }
+}
+
+let photoVersion = 0
+photoInput.onchange = async () => {
   const file = photoInput.files?.[0]
   photoInput.value = ''
   if (!file || !file.type.startsWith('image/')) return
+  const version = ++photoVersion
+  const size = project.size
+  const target = currentFrame()
   const url = URL.createObjectURL(file)
-  const img = new Image()
-  img.onload = () => {
-    const c = document.createElement('canvas')
-    c.width = img.naturalWidth
-    c.height = img.naturalHeight
+  const c = document.createElement('canvas')
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    if (version !== photoVersion || size !== project.size || target !== currentFrame()) return
+    const side = Math.min(img.naturalWidth, img.naturalHeight)
+    if (!side) throw new Error('image')
+    // Read at most 256 × 256 pixels, even for a high-resolution camera image.
+    c.width = c.height = Math.min(side, size * 8)
     const ctx = c.getContext('2d', { willReadFrequently: true })!
-    ctx.drawImage(img, 0, 0)
+    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, c.width, c.height)
     const data = ctx.getImageData(0, 0, c.width, c.height).data
     pushUndo()
-    project.frames[activeFrameIdx] = quantizeRgbaToFrame(data, c.width, c.height, project.size)
-    URL.revokeObjectURL(url)
+    project.frames[activeFrameIdx] = quantizeRgbaToFrame(data, c.width, c.height, size)
     renderAll()
-    showToast('📸 已将照片转为可编辑像素画！')
+    showToast('已居中裁切并转成像素画，可撤销')
+  } catch {
+    showToast('无法打开图片，请换一张 PNG、JPG 或 WebP')
+  } finally {
+    URL.revokeObjectURL(url)
+    c.width = c.height = 1
   }
-  img.src = url
 }
 
 // Exporters & Share
@@ -682,6 +906,9 @@ document.getElementById('btnExportPng')!.onclick = async () => {
 }
 
 document.getElementById('btnExportPerler')!.onclick = async () => {
+  if (beads.length > 360 && activeBeadBrand === 'simple') {
+    return showToast('自定义颜色太多，请选择参考色卡或导出完整 CSV')
+  }
   const blob = await exportPerlerBlueprintPngBlob(currentFrame(), project.size, activeBeadBrand)
   downloadBlob(blob, `PawPixel_${activeBeadBrand}_${project.size}x${project.size}.png`)
   showToast(`🧿 ${activeBeadBrand.toUpperCase()} 拼豆色号图纸 PNG 导出成功！`)
@@ -706,13 +933,15 @@ document.getElementById('btnSnapBeads')!.onclick = () => {
 }
 
 document.getElementById('btnCopyShopping')!.onclick = async () => {
-  const beads = countMatchedBeads(currentFrame(), activeBeadBrand)
-  const text = formatBeadShoppingList(beads, activeBeadBrand, project.size)
+  const text = suppliesText(supplies(), activeBeadBrand, project.size, copies(), spare())
   try {
     await navigator.clipboard.writeText(text)
     showToast('📋 已复制带尺寸与色号的拼豆采购清单！')
   } catch {
-    showToast('复制失败')
+    fallback.hidden = false
+    fallback.value = text
+    fallback.select()
+    showToast('请手动复制清单')
   }
 }
 
@@ -724,6 +953,7 @@ document.getElementById('btnExportSprite')!.onclick = async () => {
 
 document.getElementById('btnShare')!.onclick = async () => {
   const token = encodeProjectToToken(project)
+  if (token.length > 16000) return showToast('作品较大，建议用「保存工程」发给朋友。')
   const url = `${window.location.origin}${window.location.pathname}#px=${token}`
   window.history.replaceState(null, '', `#px=${token}`)
   try {
@@ -736,6 +966,7 @@ document.getElementById('btnShare')!.onclick = async () => {
 
 // Keyboard Shortcuts
 window.addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
     e.preventDefault()
     if (e.shiftKey) (document.getElementById('btnRedo') as HTMLButtonElement).click()
@@ -751,5 +982,6 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'o') btnOnion.click()
 })
 
+syncSizeButtons()
+setActiveTool(activeTool)
 renderAll()
-restartPreviewLoop()

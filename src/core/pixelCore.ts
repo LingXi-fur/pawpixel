@@ -172,6 +172,15 @@ export function quantizeRgbaToFrame(
   return out
 }
 
+export function customBeadCode(index: number) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+  let code = ''
+  for (let i = index; i >= 0; i = Math.floor(i / alphabet.length) - 1) {
+    code = alphabet[i % alphabet.length] + code
+  }
+  return code
+}
+
 /**
  * Count beads/pixels by color for Perler/Mard bead crafting instructions (拼豆材料单).
  */
@@ -181,13 +190,12 @@ export function countBeadsByColor(frame: PixelFrame): BeadCountEntry[] {
     if (!hex) continue
     map.set(hex, (map.get(hex) ?? 0) + 1)
   }
-  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
   return Array.from(map.entries())
     .sort((a, b) => b[1] - a[1])
     .map(([hex, count], idx) => ({
       hex,
       count,
-      code: letters[idx % letters.length],
+      code: customBeadCode(idx),
     }))
 }
 
@@ -549,25 +557,32 @@ function rleEncodeIndices(nums: number[]): string {
     if (nums[i] === runVal) {
       runLen++
     } else {
-      parts.push(runLen > 1 ? `${runVal.toString(36)}x${runLen}` : runVal.toString(36))
+      parts.push(runLen > 1 ? `${runVal.toString(36)}~${runLen}` : runVal.toString(36))
       runVal = nums[i]
       runLen = 1
     }
   }
-  parts.push(runLen > 1 ? `${runVal.toString(36)}x${runLen}` : runVal.toString(36))
+  parts.push(runLen > 1 ? `${runVal.toString(36)}~${runLen}` : runVal.toString(36))
   return parts.join('.')
 }
 
-function rleDecodeIndices(str: string, expectedLen: number): number[] {
+function rleDecodeIndices(str: string, expectedLen: number, legacy: boolean, colors: number): number[] {
   const out: number[] = []
-  if (!str) return new Array<number>(expectedLen).fill(0)
-  for (const part of str.split('.')) {
-    const [valStr, lenStr] = part.split('x')
-    const val = parseInt(valStr, 36) || 0
-    const len = lenStr ? Math.min(expectedLen, parseInt(lenStr, 10) || 1) : 1
-    for (let i = 0; i < len && out.length < expectedLen; i++) out.push(val)
+  const parts = str.split('.')
+  if (parts.length > expectedLen) throw new Error('frame too long')
+  for (const part of parts) {
+    // Old links used x both as a base-36 digit and a separator.
+    const parsed = legacy ? /^([a-z0-9]{1,3})x([1-9][0-9]{0,3})$/.exec(part) : null
+    const [value, count] = legacy
+      ? parsed ? [parsed[1], parsed[2]] : [part, '1']
+      : part.split('~')
+    if (!/^[a-z0-9]{1,3}$/.test(value) || (!legacy && part.split('~').length > 2)) throw new Error('bad index')
+    const idx = parseInt(value, 36)
+    const runs = count === undefined ? 1 : Number(count)
+    if (idx > colors || !Number.isInteger(runs) || runs < 1 || out.length + runs > expectedLen) throw new Error('bad run')
+    for (let i = 0; i < runs; i++) out.push(idx)
   }
-  while (out.length < expectedLen) out.push(0)
+  if (out.length !== expectedLen) throw new Error('short frame')
   return out
 }
 
@@ -591,6 +606,7 @@ export function encodeProjectToToken(project: PixelProjectState): string {
     return rleEncodeIndices(nums)
   })
   const payload = JSON.stringify({
+    v: 2,
     s: project.size,
     f: project.fps,
     p: palette,
@@ -601,26 +617,23 @@ export function encodeProjectToToken(project: PixelProjectState): string {
 
 export function decodeProjectFromToken(token: string): PixelProjectState | null {
   try {
-    if (!token || token.length > 16000) return null
-    const padded = token.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((token.length + 3) % 4)
-    const parsed = JSON.parse(atob(padded)) as {
-      s?: number
-      f?: number
-      p?: string[]
-      d?: string[]
-    }
-    const size = parsed.s === 16 || parsed.s === 24 || parsed.s === 32 ? parsed.s : 16
-    if (!Array.isArray(parsed.p) || !Array.isArray(parsed.d) || parsed.d.length === 0) return null
-    const palette = parsed.p.map((c) => `#${String(c).replace(/^#/, '').slice(0, 6).toUpperCase()}`)
-    const frames = parsed.d.slice(0, 8).map((rle) => {
-      const indices = rleDecodeIndices(String(rle), size * size)
-      return indices.map((i) => (i > 0 && palette[i - 1] ? palette[i - 1] : ''))
+    if (!token || token.length > 165000) return null
+    const padded = token.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - token.length % 4) % 4)
+    const obj = JSON.parse(atob(padded))
+    if (obj?.v != null && obj.v !== 2) return null
+    const size = obj.s
+    if (![16,24,32].includes(size) || !Number.isInteger(obj.f) || obj.f < 1 || obj.f > 12) return null
+    if (!Array.isArray(obj.p) || obj.p.length > 8192 || !Array.isArray(obj.d) || !obj.d.length || obj.d.length > 8) return null
+    const palette = obj.p.map((c: unknown) => {
+      if (typeof c !== 'string' || !/^#?[a-fA-F0-9]{6}$/.test(c)) throw new Error('color')
+      return '#' + c.replace(/^#/, '').toUpperCase()
     })
-    return {
-      size,
-      fps: Math.max(1, Math.min(12, Number(parsed.f) || 3)),
-      frames,
-    }
+    const frames = obj.d.map((rle: string) => {
+      if (typeof rle !== 'string') throw new Error('bad frame')
+      const indices = rleDecodeIndices(rle, size * size, obj.v == null, palette.length)
+      return indices.map(i => i === 0 ? '' : palette[i-1])
+    })
+    return { size, fps: obj.f, frames }
   } catch {
     return null
   }

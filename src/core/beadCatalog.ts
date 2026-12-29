@@ -1,4 +1,4 @@
-import type { PixelFrame } from './pixelCore'
+import { customBeadCode, type PixelFrame } from './pixelCore'
 
 export type BeadBrand = 'mard' | 'artkal' | 'simple'
 
@@ -154,11 +154,10 @@ export function countMatchedBeads(frame: PixelFrame, brand: BeadBrand = 'mard'):
 
   const sorted = Array.from(map.entries()).sort((a, b) => b[1] - a[1])
   if (brand === 'simple') {
-    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
     return sorted.map(([hex, count], idx) => ({
       hex,
       count,
-      code: letters[idx % letters.length],
+      code: customBeadCode(idx),
       beadName: hex,
       matchedHex: hex,
       deltaE: 0,

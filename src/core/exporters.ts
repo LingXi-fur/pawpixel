@@ -200,6 +200,33 @@ export function exportPerlerBlueprintPngBlob(
   })
 }
 
+// GIF uses one transparent index. Map any additional colors to an opaque
+// neighbor instead of turning the last part of a busy image into holes.
+export function gifPalette(frames: PixelFrame[]) {
+  const frequency = new Map<string, number>()
+  for (const frame of frames) for (const hex of frame) {
+    if (hex) frequency.set(hex, (frequency.get(hex) || 0) + 1)
+  }
+  const colors = [...frequency.keys()]
+  if (colors.length > 255) colors.sort((a,b) => frequency.get(b)! - frequency.get(a)!)
+  const palette = colors.slice(0, 255)
+  const map = new Map(palette.map((hex,i) => [hex, i + 1]))
+  const rgb = (hex: string) => [1,3,5].map(i => parseInt(hex.slice(i,i+2), 16))
+  const samples = palette.map(rgb)
+  for (const hex of colors.slice(255)) {
+    const [r,g,b] = rgb(hex)
+    let best = 0
+    let distance = Infinity
+    for (let i = 0; i < samples.length; i++) {
+      const [x,y,z] = samples[i]
+      const d = (x-r)**2 + (y-g)**2 + (z-b)**2
+      if (d < distance) { best = i; distance = d }
+    }
+    map.set(hex, best + 1)
+  }
+  return { palette, map }
+}
+
 /**
  * Export all animation frames as a real transparent looping GIF89a Blob (zero external libraries!).
  */
@@ -209,18 +236,7 @@ export function exportAnimatedGifBlob(
   fps: number,
   targetPx = 256,
 ): Blob {
-  const palette: string[] = []
-  const map = new Map<string, number>()
-
-  for (const frame of frames) {
-    for (const hex of frame) {
-      if (!hex || map.has(hex)) continue
-      if (palette.length < 255) {
-        palette.push(hex)
-        map.set(hex, palette.length)
-      }
-    }
-  }
+  const { palette, map } = gifPalette(frames)
 
   const scale = Math.max(1, Math.round(targetPx / size))
   const delayCs = Math.max(4, Math.round(100 / Math.max(1, fps)))
