@@ -5,6 +5,7 @@ import {
 } from './beadCatalog'
 import { encodeAnimatedGif, upscaleIndexedGrid } from './gifEncoder'
 import type { PixelFrame } from './pixelCore'
+import { drawQrBadgeOnCanvas } from './qrCode'
 
 /**
  * Export a single pixel frame as a crisp transparent-background PNG (nearest-neighbor sharp edges).
@@ -72,6 +73,7 @@ export function exportPerlerBlueprintPngBlob(
   frame: PixelFrame,
   size: number,
   brand: BeadBrand = 'mard',
+  includeQr = true,
 ): Promise<Blob> {
   const beads = countMatchedBeads(frame, brand)
   const codeMap = new Map(beads.map((b) => [b.hex.toUpperCase(), b.code]))
@@ -85,15 +87,17 @@ export function exportPerlerBlueprintPngBlob(
   const legendItems = Array.from(mergedMap.values()).sort((a, b) => b.count - a.count)
 
   const cell = size <= 16 ? 48 : size <= 24 ? 36 : 28
-  const margin = 56
+  const margin = 64
+  const headerExtra = 26
   const gridPx = size * cell
   const cols = size <= 16 ? 2 : 3
   const legendRows = Math.ceil(Math.max(1, legendItems.length) / cols)
-  const legendH = 88 + legendRows * 38
+  const footerH = includeQr ? 106 : 52
+  const legendH = 88 + legendRows * 38 + footerH
 
   const canvas = document.createElement('canvas')
   canvas.width = gridPx + margin * 2
-  canvas.height = gridPx + margin * 2 + legendH
+  canvas.height = gridPx + margin * 2 + headerExtra + legendH
   const ctx = canvas.getContext('2d')!
 
   ctx.fillStyle = '#FFFFFF'
@@ -101,19 +105,46 @@ export function exportPerlerBlueprintPngBlob(
 
   const dims = estimateCraftDimensionsCm(size)
   const brandLabel = brand === 'mard' ? 'Mard 色号' : brand === 'artkal' ? 'Artkal 色号' : '字母编码'
+  const gridTop = margin + headerExtra
 
-  // Header
+  // Header + 1:1 Mini Finished-Look Preview
   ctx.fillStyle = '#18181B'
-  ctx.font = '800 18px system-ui, -apple-system, "PingFang SC", sans-serif'
+  ctx.font = '800 20px system-ui, -apple-system, "PingFang SC", sans-serif'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
-  ctx.fillText(`🐾 PawPixel 拼豆图纸 · ${brandLabel} (${size}×${size})`, margin, 24)
+  ctx.fillText(`PawPixel 拼豆图纸 · ${brandLabel} (${size}×${size})`, margin, 32)
+  ctx.fillStyle = '#71717A'
+  ctx.font = '600 13px system-ui, -apple-system, "PingFang SC", sans-serif'
+  ctx.fillText(
+    `2.6mm 迷你豆约 ${dims.miniCm}×${dims.miniCm}cm · 5mm 标准豆约 ${dims.stdCm}×${dims.stdCm}cm`,
+    margin,
+    56,
+  )
+
+  // Mini 1:1 crisp pixel preview thumbnail on top-right
+  const thumbSize = 56
+  const thumbX = canvas.width - margin - thumbSize
+  const thumbY = 16
+  ctx.fillStyle = '#F4F4F5'
+  ctx.fillRect(thumbX - 4, thumbY - 4, thumbSize + 8, thumbSize + 8)
+  ctx.strokeStyle = '#D4D4D8'
+  ctx.lineWidth = 1
+  ctx.strokeRect(thumbX - 4, thumbY - 4, thumbSize + 8, thumbSize + 8)
+  const tCell = thumbSize / size
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const hex = frame[y * size + x]
+      if (!hex) continue
+      ctx.fillStyle = hex
+      ctx.fillRect(thumbX + x * tCell, thumbY + y * tCell, Math.ceil(tCell), Math.ceil(tCell))
+    }
+  }
 
   // Draw bead grid
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const px = margin + x * cell
-      const py = margin + y * cell
+      const py = gridTop + y * cell
       const hex = frame[y * size + x]?.toUpperCase()
       if (hex) {
         ctx.fillStyle = hex
@@ -143,12 +174,12 @@ export function exportPerlerBlueprintPngBlob(
   ctx.lineWidth = 2
   for (let i = 0; i <= size; i += 5) {
     ctx.beginPath()
-    ctx.moveTo(margin + i * cell, margin)
-    ctx.lineTo(margin + i * cell, margin + gridPx)
+    ctx.moveTo(margin + i * cell, gridTop)
+    ctx.lineTo(margin + i * cell, gridTop + gridPx)
     ctx.stroke()
     ctx.beginPath()
-    ctx.moveTo(margin, margin + i * cell)
-    ctx.lineTo(margin + gridPx, margin + i * cell)
+    ctx.moveTo(margin, gridTop + i * cell)
+    ctx.lineTo(margin + gridPx, gridTop + i * cell)
     ctx.stroke()
   }
 
@@ -156,12 +187,12 @@ export function exportPerlerBlueprintPngBlob(
   ctx.font = '700 11px ui-monospace, monospace'
   ctx.textAlign = 'center'
   for (let i = 0; i < size; i++) {
-    ctx.fillText(String(i + 1), margin + i * cell + cell / 2, margin - 11)
-    ctx.fillText(String(i + 1), margin - 16, margin + i * cell + cell / 2)
+    ctx.fillText(String(i + 1), margin + i * cell + cell / 2, gridTop - 11)
+    ctx.fillText(String(i + 1), margin - 16, gridTop + i * cell + cell / 2)
   }
 
   // Legend & Bead Counts
-  const ly0 = margin + gridPx + 30
+  const ly0 = gridTop + gridPx + 30
   const totalBeads = legendItems.reduce((s, b) => s + b.count, 0)
   ctx.textAlign = 'left'
   ctx.fillStyle = '#18181B'
@@ -194,6 +225,38 @@ export function exportPerlerBlueprintPngBlob(
     ctx.font = '700 13px ui-monospace, system-ui, sans-serif'
     ctx.fillText(`${b.code} ${b.name} × ${b.count}`, bx + 32, by + 13)
   })
+
+  // Footer strip + optional scannable QR badge
+  const footY = canvas.height - footerH + 10
+  ctx.strokeStyle = '#E4E4E7'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(margin, footY)
+  ctx.lineTo(canvas.width - margin, footY)
+  ctx.stroke()
+
+  const qrSize = includeQr ? 84 : 0
+  ctx.textAlign = 'left'
+  ctx.fillStyle = '#52525B'
+  ctx.font = '700 13px ui-monospace, system-ui, sans-serif'
+  ctx.fillText(
+    'PawPixel · lingxi-fur.github.io/pawpixel  ·  免费开源本地拼豆色号工坊',
+    margin,
+    footY + (includeQr ? 44 : 24),
+    canvas.width - margin * 2 - qrSize - 16,
+  )
+
+  if (includeQr) {
+    drawQrBadgeOnCanvas(
+      ctx,
+      'https://lingxi-fur.github.io/pawpixel/',
+      canvas.width - margin - qrSize,
+      canvas.height - qrSize - 8,
+      qrSize,
+      '#18181B',
+      '#FFFFFF',
+    )
+  }
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Pattern export failed'))), 'image/png')

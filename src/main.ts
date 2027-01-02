@@ -224,6 +224,7 @@ app.innerHTML = `
         <button id="btnExportPerler" class="btn sky">🧿 导出拼豆图纸</button>
         <button id="btnExportSprite" class="btn" style="grid-column: span 2">🕹️ 导出精灵表 Sprite Sheet</button>
       </div>
+      <label class="stock-remember" style="margin-top:6px"><input id="chkPerlerQr" type="checkbox" checked /> 拼豆图纸底部带扫码入口（发小红书可取消）</label>
 
       <h3 id="beadsTitle">🧿 当前帧拼豆用色统计</h3>
       <div class="row" style="gap:6px;margin-bottom:8px">
@@ -265,7 +266,7 @@ app.innerHTML = `
   </main>
 
   <footer class="footer">
-    <div>👾 <strong>PawPixel v1.2</strong> — 零框架零运行时依赖 · 手写 LZW GIF89a + Mard/Artkal 近似拼豆色号匹配</div>
+    <div>👾 <strong>PawPixel v1.4</strong> — 零框架零运行时依赖 · 手写 LZW GIF89a + Mard/Artkal 近似拼豆色号匹配</div>
     <div class="row" style="gap:12px">
       <a href="${FEEDBACK_URL}" target="_blank" rel="noopener noreferrer" style="color:#fcd34d;font-weight:700">💡 反馈 / 许愿</a>
       <a href="${DISCUSSIONS_URL}" target="_blank" rel="noopener noreferrer">💬 晒像素动图区</a>
@@ -925,7 +926,8 @@ document.getElementById('btnExportPerler')!.onclick = async () => {
   if (beads.length > 360 && activeBeadBrand === 'simple') {
     return showToast('自定义颜色太多，请选择参考色卡或导出完整 CSV')
   }
-  const blob = await exportPerlerBlueprintPngBlob(currentFrame(), project.size, activeBeadBrand)
+  const withQr = (document.getElementById('chkPerlerQr') as HTMLInputElement | null)?.checked !== false
+  const blob = await exportPerlerBlueprintPngBlob(currentFrame(), project.size, activeBeadBrand, withQr)
   downloadBlob(blob, `PawPixel_${activeBeadBrand}_${project.size}x${project.size}.png`)
   showToast(`🧿 ${activeBeadBrand.toUpperCase()} 拼豆色号图纸 PNG 导出成功！`)
 }
