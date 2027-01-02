@@ -4,7 +4,7 @@
 
 # 👾 PawPixel — Zero-Dependency Ultra-Lightweight Pixel Fursona & Animated GIF Studio
 
-**Zero frameworks · Zero runtime dependencies · Under 15 kB gzipped · Handcrafted LZW GIF89a encoder**
+**Zero frameworks · Zero runtime dependencies · Local pixel art, transparent GIF89a & Perler bead supply planner**
 
 [![Live App](https://img.shields.io/badge/🌐_Launch_Studio-lingxi--fur.github.io%2Fpawpixel-f59e0b?style=for-the-badge)](https://lingxi-fur.github.io/pawpixel/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2563eb?style=for-the-badge)](./LICENSE)
@@ -17,9 +17,9 @@
 
 ## ✨ Maximum Features, Minimal Footprint
 
-- **Zero Runtime Dependencies (`"dependencies": {}`)**: Pure vanilla TypeScript + Canvas 2D — ~10 kB gzipped total, 0% idle background CPU!
-- **Full Pixel Editor**: `16×16 / 24×24 / 32×32`, Brush (`B`), Eraser (`E`), Flood Fill (`G`), Eyedropper (`I`), 1-Click Global Fur Recolor, Horizontal Symmetry Mirror (`M`), Onion Skinning (`O`), 25-step Undo/Redo.
-- **4 Pre-Animated 2-Frame Furry Starter Templates** + **Photo-to-Pixel Importer**.
-- **Handcrafted Transparent Looping `GIF89a` Exporter**, 512px PNG, Sprite Sheet PNG, **Printable Perler Bead Pattern Blueprint PNG**, and RLE-compressed shareable URLs (`#px=...`).
+- **Zero Runtime Dependencies (`"dependencies": {}`)**: Pure vanilla TypeScript + Canvas 2D with automatic pause when hidden or off-screen.
+- **Full Pixel Editor**: `16×16 / 24×24 / 32×32`, Brush (`B`), Eraser (`E`), Flood Fill (`G`), Eyedropper (`I`), 1-Click Global Fur Recolor, Horizontal Symmetry Mirror (`M`), Onion Skinning (`O`), 25-step Undo/Redo & portable project files.
+- **6 Pre-Animated 2-Frame Furry Starter Templates** (Fox, Wolf, Cat, Dragon, Lop Bunny & Red Panda) + **Photo-to-Pixel Importer**.
+- **Handcrafted Transparent Looping `GIF89a` Exporter**, 512px PNG, Sprite Sheet PNG, **44-Shade CIE Lab Mard/Artkal Bead Matching & Shortage Restock Calculator**, and RLE-compressed shareable URLs (`#px=...`).
 
-MIT License · Part of the **[LingXi-fur Furry Open-Source Matrix](https://github.com/LingXi-fur)**.
+MIT License · Explore all 11 local-first tools at **[LingXi Furry Hub](https://lingxi-fur.github.io/)** · [Try the bead exercise](https://lingxi-fur.github.io/try/?lang=en#beads).
