@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { encodeAnimatedGif, upscaleIndexedGrid } from '../gifEncoder'
 import {
+  buildStudioPixelProject,
   countBeadsByColor,
   createEmptyFrame,
   decodeProjectFromToken,
+  decodeStudioToken,
   encodeProjectToToken,
   floodFill,
   paintPixel,
   replaceColorInFrame,
   STARTER_TEMPLATES,
+  type StudioSpecies,
 } from '../pixelCore'
 
 describe('PawPixel zero-dependency pixel engine & GIF89a encoder', () => {
@@ -28,11 +31,49 @@ describe('PawPixel zero-dependency pixel engine & GIF89a encoder', () => {
   })
 
   it('counts Perler/Mard beads accurately on built-in animated furry templates', () => {
-    expect(STARTER_TEMPLATES).toHaveLength(6)
+    expect(STARTER_TEMPLATES).toHaveLength(8)
+    for (const tpl of STARTER_TEMPLATES) {
+      expect(tpl.frames).toHaveLength(2)
+      expect(tpl.frames[0]).toHaveLength(256)
+      expect(tpl.frames[1]).toHaveLength(256)
+    }
     const beads = countBeadsByColor(STARTER_TEMPLATES[0].frames[0])
     expect(beads.length).toBeGreaterThan(4)
     expect(beads[0].count).toBeGreaterThan(10)
     expect(beads[0].code).toBe('A')
+  })
+
+  it('decodes Studio handoff tokens for all 6 species with exact heterochromia colors and rejects invalid tokens', () => {
+    const toTok = (obj: unknown) => {
+      const bytes = new TextEncoder().encode(JSON.stringify(obj))
+      let bin = ''
+      for (const b of bytes) bin += String.fromCharCode(b)
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    }
+    const allSpecies: StudioSpecies[] = ['dragon', 'fox', 'bunny', 'shiba', 'snowleopard', 'redpanda']
+    for (const sp of allSpecies) {
+      const tok = toTok({
+        n: '凌浠',
+        sp,
+        c: ['#40c6c6', '#fff7ef', '#1273dd', '#e11d48', '#f37d9f'],
+      })
+      const spec = decodeStudioToken(tok)
+      expect(spec).not.toBeNull()
+      expect(spec!.species).toBe(sp)
+      expect(spec!.name).toBe('凌浠')
+      const proj = buildStudioPixelProject(spec!)
+      expect(proj.size).toBe(16)
+      expect(proj.frames).toHaveLength(2)
+      expect(proj.frames[0]).toContain('#40C6C6')
+      expect(proj.frames[0]).toContain('#FFF7EF')
+      expect(proj.frames[0]).toContain('#1273DD')
+      expect(proj.frames[0]).toContain('#E11D48')
+      expect(proj.frames[0]).toContain('#F37D9F')
+    }
+
+    expect(decodeStudioToken('invalid!!!')).toBeNull()
+    expect(decodeStudioToken(toTok({ sp: 'unicorn', c: ['#111111','#222222','#333333','#444444','#555555'] }))).toBeNull()
+    expect(decodeStudioToken(toTok({ sp: 'fox', c: ['#111111','bad','#333333','#444444','#555555'] }))).toBeNull()
   })
 
   it('compresses and restores multi-frame pixel projects via compact RLE URL tokens', () => {

@@ -50,8 +50,8 @@ describe('beadCatalog (CIE Lab Mard/Artkal matching)', () => {
     expect(estimateCraftDimensionsCm(24)).toEqual({ miniCm: '6.2', stdCm: '12.0' })
   })
 
-  it('includes all 6 animated starter templates including lop bunny and red panda', () => {
-    expect(STARTER_TEMPLATES.length).toBe(6)
+  it('includes all 8 animated starter templates including lop bunny, red panda, snow leopard and shiba', () => {
+    expect(STARTER_TEMPLATES.length).toBe(8)
     for (const tpl of STARTER_TEMPLATES) {
       expect(tpl.frames.length).toBe(2)
       expect(tpl.frames[0].length).toBe(256)

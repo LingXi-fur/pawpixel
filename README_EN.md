@@ -19,7 +19,7 @@
 
 - **Zero Runtime Dependencies (`"dependencies": {}`)**: Pure vanilla TypeScript + Canvas 2D with automatic pause when hidden or off-screen.
 - **Full Pixel Editor**: `16×16 / 24×24 / 32×32`, Brush (`B`), Eraser (`E`), Flood Fill (`G`), Eyedropper (`I`), 1-Click Global Fur Recolor, Horizontal Symmetry Mirror (`M`), Onion Skinning (`O`), 25-step Undo/Redo & portable project files.
-- **6 Pre-Animated 2-Frame Furry Starter Templates** (Fox, Wolf, Cat, Dragon, Lop Bunny & Red Panda) + **Photo-to-Pixel Importer**.
+- **8 Pre-Animated 2-Frame Furry Starter Templates** (Fox, Wolf, Cat, Dragon, Lop Bunny, Red Panda, Snow Leopard & Shiba) + **[Fursona Studio](https://lingxi-fur.github.io/studio/?lang=en) 5-Color Handoff** + **Photo-to-Pixel Importer**.
 - **Handcrafted Transparent Looping `GIF89a` Exporter**, 512px PNG, Sprite Sheet PNG, **44-Shade CIE Lab Mard/Artkal Bead Matching & Shortage Restock Calculator**, and RLE-compressed shareable URLs (`#px=...`).
 
 MIT License · Explore all 11 local-first tools at **[LingXi Furry Hub](https://lingxi-fur.github.io/)** · [Try the bead exercise](https://lingxi-fur.github.io/try/?lang=en#beads).

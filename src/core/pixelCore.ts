@@ -373,6 +373,82 @@ const REDPANDA_FRAME_2 = [
   '................',
 ]
 
+const SHIBA_FRAME_1 = [
+  '..KK........KK..',
+  '.KFFK......KFFK.',
+  '.KFPFK....KFPFK.',
+  '.KFFPFKKKKFPFFK.',
+  '..KFFFFFFFFFFK..',
+  '.KFFWWFFFFWWFFK.',
+  '.KFFFFFFFFFFFFK.',
+  '.KFFLFFFFFFRFFK.',
+  '.KFFLFFFFFFRFFK.',
+  'KWWBWWWKKWWWBWWK',
+  '.KWWWWWWWWWWWWK.',
+  '..KWWWWKKWWWWK..',
+  '...KWWWWWWWWK...',
+  '....KKAAAAKK....',
+  '...KAAWAAWAAK...',
+  '....KKKKKKKK....',
+]
+
+const SHIBA_FRAME_2 = [
+  '................',
+  '..KK........KK..',
+  '.KFFK......KFFK.',
+  '.KFPFKKKKKKFPFK.',
+  '..KFFFFFFFFFFK..',
+  '.KFFWWFFFFWWFFK.',
+  '.KFFFFFFFFFFFFK.',
+  '.KFFFFFFFFFFFFK.',
+  '.KFFKKFFFFKKFFK.',
+  'KWWBWWWKKWWWBWWK',
+  '.KWWWWWWWWWWWWK.',
+  '..KWWWWPPWWWWK..',
+  '...KWWWWWWWWK...',
+  '....KKAAAAKK....',
+  '...KAAWAAWAAK...',
+  '....KKKKKKKK....',
+]
+
+const SNOWLEOPARD_FRAME_1 = [
+  '..KKK......KKK..',
+  '.KFFFK....KFFFK.',
+  '.KFPFFKKKKFFPFK.',
+  '.KFFDFDFFDFDFFK.',
+  '.KFFFFFFFFFFFFK.',
+  'KDFWFFFFFFFFWFDK',
+  'KFFFLFFFFFFRFFFK',
+  'KFFFLFFFFFFRFFFK',
+  'KFFBWWWKKWWWBFFK',
+  '.KDFWWWWWWWWFDK.',
+  '..KWWWWKKWWWWK..',
+  '...KWWWWWWWWK...',
+  '....KKAAAAKK....',
+  '...KAAWAAWAAK...',
+  '....KKKKKKKK....',
+  '................',
+]
+
+const SNOWLEOPARD_FRAME_2 = [
+  '................',
+  '..KKK......KKK..',
+  '.KFFFK....KFFFK.',
+  '.KFPFFKKKKFFPFK.',
+  '.KFFDFDFFDFDFFK.',
+  'KDFWFFFFFFFFWFDK',
+  'KFFFFFFFFFFFFFFK',
+  'KFFFKKFFFFKKFFFK',
+  'KFFBWWWKKWWWBFFK',
+  '.KDFWWWWWWWWFDK.',
+  '..KWWWWPPWWWWK..',
+  '...KWWWWWWWWK...',
+  '....KKAAAAKK....',
+  '...KAAWAAWAAK...',
+  '....KKKKKKKK....',
+  '................',
+]
+
 export const STARTER_TEMPLATES: StarterPixelTemplate[] = [
   {
     id: 'arctic-fox',
@@ -546,7 +622,158 @@ export const STARTER_TEMPLATES: StarterPixelTemplate[] = [
       }),
     ],
   },
+  {
+    id: 'snow-leopard',
+    emoji: '🐆',
+    zhName: '云绒雪豹 (眨眼)',
+    enName: 'Snow Leopard (Blink)',
+    fps: 3,
+    frames: [
+      parseAsciiFrame(SNOWLEOPARD_FRAME_1, {
+        K: '#18181B',
+        F: '#CBD7E3',
+        W: '#FEFBFF',
+        D: '#475569',
+        P: '#F9A8D4',
+        B: '#F472B6',
+        L: '#0D789E',
+        R: '#8972C6',
+        A: '#85AADB',
+      }),
+      parseAsciiFrame(SNOWLEOPARD_FRAME_2, {
+        K: '#18181B',
+        F: '#CBD7E3',
+        W: '#FEFBFF',
+        D: '#475569',
+        P: '#F9A8D4',
+        B: '#F472B6',
+        L: '#0D789E',
+        R: '#8972C6',
+        A: '#85AADB',
+      }),
+    ],
+  },
+  {
+    id: 'shiba-inu',
+    emoji: '🐕',
+    zhName: '焦糖柴犬 (眨眼)',
+    enName: 'Caramel Shiba (Blink)',
+    fps: 3,
+    frames: [
+      parseAsciiFrame(SHIBA_FRAME_1, {
+        K: '#27272A',
+        F: '#D39349',
+        W: '#FFF1D3',
+        P: '#FDBA74',
+        B: '#FB7185',
+        L: '#674128',
+        R: '#674128',
+        A: '#194439',
+      }),
+      parseAsciiFrame(SHIBA_FRAME_2, {
+        K: '#27272A',
+        F: '#D39349',
+        W: '#FFF1D3',
+        P: '#FDBA74',
+        B: '#FB7185',
+        L: '#674128',
+        R: '#674128',
+        A: '#194439',
+      }),
+    ],
+  },
 ]
+
+export type StudioSpecies = 'dragon' | 'fox' | 'bunny' | 'shiba' | 'snowleopard' | 'redpanda'
+
+export interface StudioPixelPayload {
+  name: string
+  species: StudioSpecies
+  colors: [string, string, string, string, string] // [primary, secondary, leftEye, rightEye, accent]
+}
+
+const STUDIO_SPECIES_SET = new Set<StudioSpecies>([
+  'dragon',
+  'fox',
+  'bunny',
+  'shiba',
+  'snowleopard',
+  'redpanda',
+])
+
+function isValidHexColor(v: unknown): v is string {
+  return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
+}
+
+function darkenHex(hex: string, factor = 0.45): string {
+  const r = Math.max(12, Math.round(parseInt(hex.slice(1, 3), 16) * factor))
+  const g = Math.max(12, Math.round(parseInt(hex.slice(3, 5), 16) * factor))
+  const b = Math.max(12, Math.round(parseInt(hex.slice(5, 7), 16) * factor))
+  return (
+    '#' +
+    [r, g, b]
+      .map((n) => n.toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  )
+}
+
+export function decodeStudioToken(token: string): StudioPixelPayload | null {
+  try {
+    if (!token || token.length > 1024) return null
+    const padded = token.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (token.length % 4)) % 4)
+    const bin = atob(padded)
+    const bytes = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+    const obj = JSON.parse(new TextDecoder().decode(bytes))
+    const sp = obj?.sp as StudioSpecies
+    if (!STUDIO_SPECIES_SET.has(sp)) return null
+    if (!Array.isArray(obj?.c) || obj.c.length !== 5 || !obj.c.every(isValidHexColor)) return null
+    const rawName = typeof obj.n === 'string' ? obj.n.replace(/[<>&"'\u0000-\u001f]/g, '').trim().slice(0, 14) : ''
+    const colors = obj.c.map((h: string) => h.toUpperCase()) as [string, string, string, string, string]
+    return { name: rawName, species: sp, colors }
+  } catch {
+    return null
+  }
+}
+
+export function buildStudioPixelProject(spec: StudioPixelPayload): PixelProjectState {
+  const [p, s, l, r, a] = spec.colors
+  const darkMark = darkenHex(p, 0.42)
+  const legendBase = {
+    K: '#18181B',
+    F: p,
+    G: p,
+    W: s,
+    L: l,
+    R: r,
+    A: a,
+    P: a,
+    B: a,
+    H: s,
+    D: darkMark,
+  }
+  const pairs: Record<StudioSpecies, [string[], string[]]> = {
+    dragon: [DRAGON_FRAME_1, DRAGON_FRAME_2],
+    fox: [FOX_FRAME_1, FOX_FRAME_2],
+    bunny: [BUNNY_FRAME_1, BUNNY_FRAME_2],
+    shiba: [SHIBA_FRAME_1, SHIBA_FRAME_2],
+    snowleopard: [SNOWLEOPARD_FRAME_1, SNOWLEOPARD_FRAME_2],
+    redpanda: [REDPANDA_FRAME_1, REDPANDA_FRAME_2],
+  }
+  const [f1, f2] = pairs[spec.species]
+  const legend =
+    spec.species === 'dragon'
+      ? { ...legendBase, H: s, P: a }
+      : spec.species === 'redpanda'
+        ? { ...legendBase, D: darkenHex(p, 0.34), P: a, B: a }
+        : legendBase
+  return {
+    size: 16,
+    fps: 3,
+    frames: [parseAsciiFrame(f1, legend), parseAsciiFrame(f2, legend)],
+  }
+}
 
 function rleEncodeIndices(nums: number[]): string {
   if (!nums.length) return ''

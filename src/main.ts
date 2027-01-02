@@ -13,9 +13,11 @@ import {
   exportSpriteSheetPngBlob,
 } from './core/exporters'
 import {
+  buildStudioPixelProject,
   cloneFrame,
   createEmptyFrame,
   decodeProjectFromToken,
+  decodeStudioToken,
   encodeProjectToToken,
   floodFill,
   FURRY_SWATCH_PALETTE,
@@ -26,6 +28,7 @@ import {
   STARTER_TEMPLATES,
   type PixelFrame,
   type PixelProjectState,
+  type StudioPixelPayload,
 } from './core/pixelCore'
 
 type ToolId = 'brush' | 'eraser' | 'fill' | 'eyedropper' | 'recolor'
@@ -36,24 +39,34 @@ const FEEDBACK_URL = 'https://lingxi-fur.github.io/?app=pawpixel#feedback'
 const HUB_URL = 'https://lingxi-fur.github.io/'
 const LOGO_URL = `${import.meta.env.BASE_URL}favicon.svg`
 
-function loadInitialProject(): PixelProjectState {
+function loadInitialProject(): { state: PixelProjectState; studio: StudioPixelPayload | null } {
+  const sm = window.location.hash.match(/studio=([A-Za-z0-9_-]+)/)
+  if (sm?.[1]) {
+    const spec = decodeStudioToken(sm[1])
+    if (spec) return { state: buildStudioPixelProject(spec), studio: spec }
+  }
   const m = window.location.hash.match(/px=([A-Za-z0-9_-]+)/)
   if (m?.[1]) {
     const decoded = decodeProjectFromToken(m[1])
-    if (decoded) return decoded
+    if (decoded) return { state: decoded, studio: null }
   }
   const tpl = STARTER_TEMPLATES[0]
   return {
-    size: 16,
-    fps: tpl.fps,
-    frames: tpl.frames.map(cloneFrame),
+    state: {
+      size: 16,
+      fps: tpl.fps,
+      frames: tpl.frames.map(cloneFrame),
+    },
+    studio: null,
   }
 }
 
-const project: PixelProjectState = loadInitialProject()
+const initialLoad = loadInitialProject()
+const project: PixelProjectState = initialLoad.state
+const studioSpec = initialLoad.studio
 let activeFrameIdx = 0
 let activeTool: ToolId = 'brush'
-let activeColor = '#38BDF8'
+let activeColor = studioSpec?.colors[0] ?? '#38BDF8'
 let activeBeadBrand: BeadBrand = 'mard'
 let mirrorX = true
 let showGrid = true
@@ -575,8 +588,11 @@ function renderAll() {
   restartPreviewLoop()
 }
 
-// Build Palette Swatches
-for (const hex of FURRY_SWATCH_PALETTE) {
+// Build Palette Swatches (prepend Studio fursona colors when arriving from Studio)
+const swatchColors = studioSpec
+  ? Array.from(new Set([...studioSpec.colors, ...FURRY_SWATCH_PALETTE]))
+  : FURRY_SWATCH_PALETTE
+for (const hex of swatchColors) {
   const sw = document.createElement('button')
   sw.type = 'button'
   sw.className = `swatch${hex === activeColor ? ' selected' : ''}`
@@ -985,3 +1001,7 @@ window.addEventListener('keydown', (e) => {
 syncSizeButtons()
 setActiveTool(activeTool)
 renderAll()
+if (studioSpec) {
+  const who = studioSpec.name ? `「${studioSpec.name}」` : '兽设'
+  showToast(`已载入来自兽设联动页的${who}配色，可直接导 GIF 或算拼豆缺口！`)
+}
